@@ -4,6 +4,7 @@ import re
 import numpy as np
 import sympy as sp
 import matplotlib.pyplot as plt
+from collections import deque
 
 #Author: Piotr Stobierski
 def shunting_yard(expression):
