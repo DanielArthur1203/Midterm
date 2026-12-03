@@ -5,6 +5,100 @@ import numpy as np
 import sympy as sp
 import matplotlib.pyplot as plt
 
+#Author: Piotr Stobierski
+def shunting_yard(expression):
+  '''Converts a standard, in-fix expression to reverse polish notation with shunting yard algorithm'''
+  expect_operator = False
+  precedence = {
+     "+" : 0,
+     "-" : 0,
+     "*" : 1,
+     "/" : 1,
+     "^" : 2,
+     "sin" : 3,
+     "cos" : 3,
+     "tan" : 3,
+     "!" : 4,
+     "(-)" : 5
+  }
+  binary_operator = {"+","-","*","/","^"}
+  output_queue = deque()
+  operator_stack = []
+  for element in expression:
+    if is_number(element): #If a number is read, put it directly in output queue
+       if expect_operator == True:
+        raise ValueError("Invalid sequence of operations")
+       output_queue.append(element)
+       expect_operator = True
+    else:
+      if element == '(': #If a '(' is read, put it directly in operator stack
+        operator_stack.append(element)
+      elif element == ')': #If ')' is read, pop elements off operator stack into output queue until '(' is found
+        while operator_stack[-1] != '(':
+          if not operator_stack:
+            raise ValueError("Incorrect input: no opening parenthesis.")
+          output_queue.append(operator_stack.pop())
+        operator_stack.pop()
+      elif not operator_stack or operator_stack[-1] == '(': # If operator stack is empty or last element is a '(', 
+          if expect_operator == False and element in binary_operator:
+            raise ValueError("Invalid sequence of operations")
+          operator_stack.append(element) # add new operator directly into operator stack
+          expect_operator = False
+      else: # Otherwise while elements exist in operator stack, last element is not '(', and operator with lower or equal precedence is found,
+        if expect_operator == False and element in binary_operator:
+            raise ValueError("Invalid sequence of operations")
+        while operator_stack and precedence[operator_stack[-1]] >= precedence[element] and operator_stack[-1] != '(': #pop operators off stack into output_queue
+          output_queue.append(operator_stack.pop()) # then add the new operator
+        operator_stack.append(element)
+        expect_operator = False
+  while operator_stack: # Once end of input is reached, pop all operators off operator stack into output queue
+    output_queue.append(operator_stack.pop())
+  return output_queue
+
+#Author: Piotr Stobierski
+def eval_RPN(output_queue):
+  '''Evaluate expression in RPN'''
+  eval_stack = []
+  for i in range(len(output_queue)):
+    if is_number(output_queue[0]):
+      eval_stack.append(output_queue.popleft())
+    else:
+      operator = output_queue.popleft()
+      b = eval_stack.pop()
+      if len(eval_stack) > 0:
+        a = eval_stack.pop()
+      match operator:
+        case "cos":
+          if radian_mode:
+            result = cos(float(b))
+          else:
+            result = cos(calc_radians(float(b)))
+        case "sin":
+          if radian_mode:
+            result = sine(float(b))
+          else:
+            result = sine(calc_radians(float(b)))
+        case "tan":
+          if radian_mode:
+            result = tan(float(b))
+          else:
+            result = tan(calc_radians(float(b)))
+        case "!":
+          result = print_factorial_result(b)
+        case "+":
+          result = add(float(a), float(b))
+        case "-":
+          result = subtract(float(a), float(b))
+        case "*":
+          result = multiply(float(a), float(b))
+        case "/":
+          result = divide(float(a), float(b))
+        case "^":
+          result = power(float(a), float(b))
+        case _:
+          print("Unknown error during evaluation.")
+      eval_stack.append(result)
+  return eval_stack.pop()
 #Author: Daniel Arthur
 def numpy_gamma(values):
   """Evaluates the Gamma function for both scalar values and NumPy arrays."""
@@ -282,30 +376,10 @@ def run_command(user_request):
     print("History cleared.")
     return 1
 
+#author: Piotr Stobierski
 def parse_expression(user_request):
-  '''Parses user input string and returns a list of form operand, operator, operand (operator, operand for factorial uniquely) or None for strings which fail parsing.'''
-  unary_expression = re.fullmatch(
-      r"\s*(sin|cos|tan)\s*\(\s*([^()]*)\s*\)\s*",
-      user_request,
-      re.IGNORECASE,
-  )
-  if unary_expression and is_number(unary_expression.group(2)):
-    return unary_expression.group(2).strip(), unary_expression.group(1).lower(), None
-
-  expression = re.split(r"([\+\-\*/\(\^!])", user_request)
-  if len(expression) != 3:
-    return None
-  elif expression[1] == "!":
-    return expression[2], expression[1], None
-  elif expression[1] == "(":
-    expression[2] = expression[2].rstrip(')')
-    if is_number(expression[2]):
-      return expression[2], expression[0], None
-    else:
-      return None
-  elif not (is_number(expression[0]) and is_number(expression[2])):
-      return None
-  return expression
+  '''Parses user input string and returns a list.'''
+  return re.findall(r"\s*(sin|cos|tan)\d+(?:\.\d*)?|\.\d+|\S", user_request, re.IGNORECASE)
 
 #Author: Piotr Stobierski
 radian_mode = True
@@ -318,41 +392,7 @@ while True:
     continue
   elif command_ran == False:
     break
-  expression = parse_expression(user_request)
-  if expression == None:
-    print("Invalid expression.")
-    continue
-  result = None
-  match expression[1]:
-    case "cos":
-      if radian_mode:
-        result = cos(float(expression[0]))
-      else:
-        result = cos(calc_radians(float(expression[0])))
-    case "sin":
-      if radian_mode:
-        result = sine(float(expression[0]))
-      else:
-        result = sine(calc_radians(float(expression[0])))
-    case "tan":
-      if radian_mode:
-        result = tan(float(expression[0]))
-      else:
-        result = tan(calc_radians(float(expression[0])))
-    case "!":
-      result = print_factorial_result(expression[0])
-    case "+":
-      result = add(float(expression[0]), float(expression[2]))
-    case "-":
-      result = subtract(float(expression[0]), float(expression[2]))
-    case "*":
-      result = multiply(float(expression[0]), float(expression[2]))
-    case "/":
-      result = divide(float(expression[0]), float(expression[2]))
-    case "^":
-      result = power(float(expression[0]), float(expression[2]))
-    case _:
-      print("Unknown command or format. Make sure expressions are of the form num1+num2 for binary operations, and cos(num) for unary operations.")
+  #TODO Implement parse, shunting yard and eval rpn
   if result is not None:
     print("Your result is:", result)
     if is_number(str(result)):
