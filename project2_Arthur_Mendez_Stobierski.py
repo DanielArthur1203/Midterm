@@ -371,7 +371,7 @@ def run_command(user_request):
     print("Supported unary operations: cosine(cos(num)), sine(sin(num)), tangent(tan(num)), factorial(!(num))")
     print("Calculator can operate in radians or degrees. To change this, enter \"rad\" or \"deg\".")
     print("Current behavior is in radians.") if radian_mode else print("Current behavior is in degrees.")
-    print("When graphing be sure to input arithmetic operators in Python syntax. Ex: To graph y = 2x simply input 2 * x. For y = x^2 do x ** 2. Do not input any complex values")
+    print("When graphing be sure to input arithmetic operators in Python syntax. Ex: To graph y = 2x simply input 2 * x. Do not input any complex values")
     print("Enter \"history\" to see your past calculations, or \"clear\" to erase them.")
     return 1
   elif command == "exit":
@@ -386,7 +386,8 @@ def run_command(user_request):
     return 1
   elif command == "graph":
     function = input("Enter function: ")
-    graph(function)
+    replaced_function = function.replace("^", "**")
+    graph(replaced_function)
     return 1
   elif command == "history":
     show_history(history)
