@@ -20,6 +20,7 @@ def shunting_yard(expression):
      "*" : 1,
      "/" : 1,
      "^" : 2,
+     "ln" : 3,
      "sin" : 3,
      "cos" : 3,
      "tan" : 3,
@@ -33,7 +34,7 @@ def shunting_yard(expression):
     constant = is_constant(element)
     if is_number(element) or constant: #If a number is read, put it directly in output queue
        if expect_operator == True:
-        raise ValueError("Invalid sequence of operations")
+        raise ValueError("Error: invalid sequence of operations")
        if constant:
           output_queue.append(constant)
        else:
@@ -45,23 +46,25 @@ def shunting_yard(expression):
       elif element == ')': #If ')' is read, pop elements off operator stack into output queue until '(' is found
         while operator_stack[-1] != '(':
           if not operator_stack:
-            raise ValueError("Incorrect input: no opening parenthesis.")
+            raise ValueError("Error: mismatched parentheses present in input.")
           output_queue.append(operator_stack.pop())
         operator_stack.pop()
       elif not operator_stack or operator_stack[-1] == '(': # If operator stack is empty or last element is a '(', 
           if expect_operator == False and element in binary_operator:
-            raise ValueError("Invalid sequence of operations")
+            raise ValueError("Error: invalid sequence of operations")
           operator_stack.append(element) # add new operator directly into operator stack
           expect_operator = False
       else: # Otherwise while elements exist in operator stack, last element is not '(', and operator with lower or equal precedence is found,
         if expect_operator == False and element in binary_operator:
-            raise ValueError("Invalid sequence of operations")
+            raise ValueError("Error: invalid sequence of operations")
         while operator_stack and precedence[operator_stack[-1]] >= precedence[element] and operator_stack[-1] != '(': #pop operators off stack into output_queue
           output_queue.append(operator_stack.pop()) # then add the new operator
         operator_stack.append(element)
         expect_operator = False
   while operator_stack: # Once end of input is reached, pop all operators off operator stack into output queue
     output_queue.append(operator_stack.pop())
+  if expect_operator == False:
+     raise ValueError("Error: expression must end with a number.")
   return output_queue
 
 #Author: Piotr Stobierski
@@ -74,44 +77,52 @@ def eval_RPN(output_queue):
     else:
       is_unary = True
       operator = output_queue.popleft()
-      b = eval_stack.pop()
+      b = float(eval_stack.pop())
       match operator:
+        case "(-)":
+            result = -b
+        case "ln":
+            try:
+              result = math.log(b)
+            except ValueError:
+               raise ValueError(f"Error: ln expects positive value, got {b}")
         case "cos":
           if radian_mode:
-            result = cos(float(b))
+            result = math.cos(b)
           else:
-            result = cos(calc_radians(float(b)))
+            result = math.cos(calc_radians(b))
         case "sin":
           if radian_mode:
-            result = sine(float(b))
+            result = math.sin(b)
           else:
-            result = sine(calc_radians(float(b)))
+            result = math.sin(calc_radians(b))
         case "tan":
           if radian_mode:
-            result = tan(float(b))
+            result = math.tan(b)
           else:
-            result = tan(calc_radians(float(b)))
+            result = math.tan(calc_radians(b))
         case "!":
           result = print_factorial_result(b)
         case _:
             is_unary = False
       if is_unary == False:
-        a = eval_stack.pop()
+        a = float(eval_stack.pop())
         match operator:
           case "+":
-            result = add(float(a), float(b))
+            result = a + b
           case "-":
-            result = subtract(float(a), float(b))
+            result = a - b
           case "*":
-            result = multiply(float(a), float(b))
+            result = a * b
           case "/":
-            result = divide(float(a), float(b))
+              result = a / b
           case "^":
-            result = power(float(a), float(b))
+            result = power(a, b)
           case _:
             print("Unknown error during evaluation.")
       eval_stack.append(result)
   return eval_stack.pop()
+
 #Author: Daniel Arthur
 def numpy_gamma(values):
   """Evaluates the Gamma function for both scalar values and NumPy arrays."""
@@ -226,21 +237,6 @@ def graph(function):
      return
 
 #Author: Daniel Arthur
-def sine(radians):
-    """Returns sine of the passed value(must be radians)"""
-    return math.sin(radians)
-
-#Author: Daniel Arthur
-def cos(radians):
-    """Returns cos of the passed value(must be radians)"""
-    return math.cos(radians)
-
-#Author: Daniel Arthur
-def tan(radians):
-    """Returns tan of the passed value(must be radians)"""
-    return math.tan(radians)
-
-#Author: Daniel Arthur
 def factorial(n):
     """Returns factorial of the given n."""
     if(type(n) != int or n < 0):
@@ -283,18 +279,6 @@ def print_factorial_result(n):
         return "Unknown Error"
 
 #Author: Joel Mendez
-def multiply(a,b):
-    """ Multiply two numbers and return the result. """
-    return a * b
-
-#Author: Joel Mendez
-def divide(a,b):
-    """ Divide two numbers and return an error if the divisor is zero. """
-    if b == 0:
-        return "Error: Division by zero"
-    return a / b
-
-#Author: Joel Mendez
 def power(a,b):
     """ Raise a number to a power, checking for undefined zero-base cases."""
     if a == 0 and b <= 0:
@@ -327,15 +311,6 @@ def clear_history(history):
     history.clear()
 
 #Author: Piotr Stobierski
-def add(a,b):
-  """Add two numbers and return the result."""
-  return a + b
-
-#Author: Piotr Stobierski
-def subtract(a,b):
-  """Subtract two numbers and return the result."""
-  return a - b
-#Author: Piotr Stobierski
 def calc_degrees(radians):
     """Converts and returns a value from radians to degrees"""
     return radians * (180/math.pi)
@@ -356,10 +331,11 @@ def is_number(s):
 
 #Author: Piotr Stobierski
 def is_constant(s):
-   if s in supported_constants:
-      return supported_constants[s]
-   else:
-      return False
+  """Converts string version of constant to numerical value, or returns False."""
+  if s in supported_constants:
+    return supported_constants[s]
+  else:
+    return False
    
 #Author: Piotr Stobierski
 def run_command(user_request):
@@ -368,10 +344,13 @@ def run_command(user_request):
   command = user_request.strip().lower()
   if command == "help":
     print("Supported binary operations: addition(+), subtraction(-), multiplication(*), division(/) exponentiation(^)")
-    print("Supported unary operations: cosine(cos(num)), sine(sin(num)), tangent(tan(num)), factorial(!(num))")
+    print("Supported unary operations: cosine(cos(num)), sine(sin(num)), tangent(tan(num)), factorial(!(num)), natural log(ln(num))")
+    print("To use the unary negative sign, wrap it in parentheses, as such: (-)")
+    print("Supported constants: ", end = "")
+    print(*supported_constants.keys(), sep = ", ")
     print("Calculator can operate in radians or degrees. To change this, enter \"rad\" or \"deg\".")
     print("Current behavior is in radians.") if radian_mode else print("Current behavior is in degrees.")
-    print("When graphing be sure to input arithmetic operators in Python syntax. Ex: To graph y = 2x simply input 2 * x. Do not input any complex values")
+    print("When graphing be sure to input arithmetic operators in Python syntax. Ex: To graph y = 2x simply input 2 * x. Do not input any complex values.")
     print("Enter \"history\" to see your past calculations, or \"clear\" to erase them.")
     return 1
   elif command == "exit":
@@ -386,7 +365,7 @@ def run_command(user_request):
     return 1
   elif command == "graph":
     function = input("Enter function: ")
-    replaced_function = function.replace("^", "**")
+    replaced_function = function.replace("^","**")
     graph(replaced_function)
     return 1
   elif command == "history":
@@ -400,7 +379,8 @@ def run_command(user_request):
 #author: Piotr Stobierski
 def parse_expression(user_request):
   '''Parses user input string and returns a list.'''
-  parsed_request = re.findall(r"\(-\)|Pi|e|sin|cos|tan|\d+(?:\.\d*)?|\.\d+|[()/*\-+!^]", user_request, re.IGNORECASE)
+  #Regex expression obtained with use of AI
+  parsed_request = re.findall(r"\(-\)ln|sin|cos|tan|\d+(?:\.\d*)?|\.\d+|[()/*\-+!^]", user_request, re.IGNORECASE)
   parsed_string = ""
   for token in parsed_request:
      parsed_string += token
@@ -420,12 +400,19 @@ while True:
     continue
   elif command_ran == False:
     break
-  expression = parse_expression(user_request)
-  if expression == None:
-    print("Invalid expression.")
+  try:
+    expression = parse_expression(user_request)
+    if expression == None:
+      print("No mathematical expression detected.")
+      continue
+    rpn_expression = shunting_yard(expression)
+    result = eval_RPN(rpn_expression)
+  except ValueError as e:
+    print(e)
     continue
-  rpn_expression = shunting_yard(expression)
-  result = eval_RPN(rpn_expression)
+  except ZeroDivisionError:
+    print("Error: division by zero.")
+    continue
   if result is not None:
     print("Your result is:", result)
     if is_number(str(result)):
