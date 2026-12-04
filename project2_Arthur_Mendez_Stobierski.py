@@ -6,6 +6,10 @@ import sympy as sp
 import matplotlib.pyplot as plt
 from collections import deque
 
+supported_constants = {
+   "Pi" : math.pi,
+   "e" : math.e
+}
 #Author: Piotr Stobierski
 def shunting_yard(expression):
   '''Converts a standard, in-fix expression to reverse polish notation with shunting yard algorithm'''
@@ -26,10 +30,14 @@ def shunting_yard(expression):
   output_queue = deque()
   operator_stack = []
   for element in expression:
-    if is_number(element): #If a number is read, put it directly in output queue
+    constant = is_constant(element)
+    if is_number(element) or constant: #If a number is read, put it directly in output queue
        if expect_operator == True:
         raise ValueError("Invalid sequence of operations")
-       output_queue.append(element)
+       if constant:
+          output_queue.append(constant)
+       else:
+        output_queue.append(element)
        expect_operator = True
     else:
       if element == '(': #If a '(' is read, put it directly in operator stack
@@ -64,10 +72,9 @@ def eval_RPN(output_queue):
     if is_number(output_queue[0]):
       eval_stack.append(output_queue.popleft())
     else:
+      is_unary = True
       operator = output_queue.popleft()
       b = eval_stack.pop()
-      if len(eval_stack) > 0:
-        a = eval_stack.pop()
       match operator:
         case "cos":
           if radian_mode:
@@ -86,18 +93,23 @@ def eval_RPN(output_queue):
             result = tan(calc_radians(float(b)))
         case "!":
           result = print_factorial_result(b)
-        case "+":
-          result = add(float(a), float(b))
-        case "-":
-          result = subtract(float(a), float(b))
-        case "*":
-          result = multiply(float(a), float(b))
-        case "/":
-          result = divide(float(a), float(b))
-        case "^":
-          result = power(float(a), float(b))
         case _:
-          print("Unknown error during evaluation.")
+            is_unary = False
+      if is_unary == False:
+        a = eval_stack.pop()
+        match operator:
+          case "+":
+            result = add(float(a), float(b))
+          case "-":
+            result = subtract(float(a), float(b))
+          case "*":
+            result = multiply(float(a), float(b))
+          case "/":
+            result = divide(float(a), float(b))
+          case "^":
+            result = power(float(a), float(b))
+          case _:
+            print("Unknown error during evaluation.")
       eval_stack.append(result)
   return eval_stack.pop()
 #Author: Daniel Arthur
@@ -343,13 +355,20 @@ def is_number(s):
     return False
 
 #Author: Piotr Stobierski
+def is_constant(s):
+   if s in supported_constants:
+      return supported_constants[s]
+   else:
+      return False
+   
+#Author: Piotr Stobierski
 def run_command(user_request):
   """Checks if passed string is a menu command. For all commands except \"exit\", the command is ran and True is returned. Passing in \"exit\" returns False. Otherwise returns None."""
   global radian_mode
   command = user_request.strip().lower()
   if command == "help":
     print("Supported binary operations: addition(+), subtraction(-), multiplication(*), division(/) exponentiation(^)")
-    print("Supported unary operations: cosine(cos(num)), sine(sin(num)), tangent(tan(num)), factorial(!) Note: factorial is entered in postfix notation")
+    print("Supported unary operations: cosine(cos(num)), sine(sin(num)), tangent(tan(num)), factorial(!(num))")
     print("Calculator can operate in radians or degrees. To change this, enter \"rad\" or \"deg\".")
     print("Current behavior is in radians.") if radian_mode else print("Current behavior is in degrees.")
     print("When graphing be sure to input arithmetic operators in Python syntax. Ex: To graph y = 2x simply input 2 * x. For y = x^2 do x ** 2. Do not input any complex values")
@@ -380,20 +399,32 @@ def run_command(user_request):
 #author: Piotr Stobierski
 def parse_expression(user_request):
   '''Parses user input string and returns a list.'''
-  return re.findall(r"\s*(sin|cos|tan)\d+(?:\.\d*)?|\.\d+|\S", user_request, re.IGNORECASE)
+  parsed_request = re.findall(r"\(-\)|Pi|e|sin|cos|tan|\d+(?:\.\d*)?|\.\d+|[()/*\-+!^]", user_request, re.IGNORECASE)
+  parsed_string = ""
+  for token in parsed_request:
+     parsed_string += token
+  if "".join(user_request.split()) == parsed_string:
+     return parsed_request
+  else:
+     raise ValueError("Unrecognized characters present in input.")
 
 #Author: Piotr Stobierski
 radian_mode = True
 history = []
 print("Hello! Welcome to the python terminal calculator.")
 while True:
-  user_request = input("Enter any two variable operation to see its result (or enter \"help\" to see instructions), or \"exit\".\n")
+  user_request = input("Enter any operation to see its result (or enter \"help\" to see instructions), or \"exit\" to quit.\n")
   command_ran = run_command(user_request)
   if command_ran:
     continue
   elif command_ran == False:
     break
-  #TODO Implement parse, shunting yard and eval rpn
+  expression = parse_expression(user_request)
+  if expression == None:
+    print("Invalid expression.")
+    continue
+  rpn_expression = shunting_yard(expression)
+  result = eval_RPN(rpn_expression)
   if result is not None:
     print("Your result is:", result)
     if is_number(str(result)):
