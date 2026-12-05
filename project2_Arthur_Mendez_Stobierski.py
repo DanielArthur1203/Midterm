@@ -283,7 +283,10 @@ def power(a,b):
     """ Raise a number to a power, checking for undefined zero-base cases."""
     if a == 0 and b <= 0:
         return "Error: Undefined result for 0 raised to a non-positive power"
-    result = a ** b
+    try:
+        result = a ** b
+    except OverflowError:
+        raise ValueError("Error: Result too large")
     return result
 
 # Author: Joel Mendez
