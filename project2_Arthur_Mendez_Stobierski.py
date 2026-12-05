@@ -24,47 +24,61 @@ def shunting_yard(expression):
      "sin" : 3,
      "cos" : 3,
      "tan" : 3,
-     "!" : 4,
-     "(-)" : 5
+     "!" : 3,
+     "(-)" : 3
   }
-  binary_operator = {"+","-","*","/","^"}
+  binary_operators = {"+","-","*","/","^"}
   output_queue = deque()
   operator_stack = []
   for element in expression:
     constant = is_constant(element)
     if is_number(element) or constant: #If a number is read, put it directly in output queue
-       if expect_operator == True:
+      if expect_operator:
         raise ValueError("Error: invalid sequence of operations")
-       if constant:
-          output_queue.append(constant)
-       else:
+      if constant:
+        output_queue.append(constant)
+      else:
         output_queue.append(element)
-       expect_operator = True
+      expect_operator = True
     else:
-      if element == '(': #If a '(' is read, put it directly in operator stack
+      if element == '(': # If a '(' is read, put it directly in operator stack
+        if expect_operator:
+          raise ValueError("Error: unexpected '(' in input.")
         operator_stack.append(element)
-      elif element == ')': #If ')' is read, pop elements off operator stack into output queue until '(' is found
-        while operator_stack[-1] != '(':
-          if not operator_stack:
-            raise ValueError("Error: mismatched parentheses present in input.")
-          output_queue.append(operator_stack.pop())
-        operator_stack.pop()
-      elif not operator_stack or operator_stack[-1] == '(': # If operator stack is empty or last element is a '(', 
-          if expect_operator == False and element in binary_operator:
-            raise ValueError("Error: invalid sequence of operations")
-          operator_stack.append(element) # add new operator directly into operator stack
-          expect_operator = False
+      elif element == ')': # If ')' is read, pop elements off operator stack into output queue until '(' is found
+        if not expect_operator:
+          raise ValueError("Error: unexpected ')' in input.")
+        if '(' in operator_stack:
+          while operator_stack[-1] != '(':
+            output_queue.append(operator_stack.pop())
+          operator_stack.pop()
+        else: raise ValueError("Missing '(' in input.")
+      elif element not in binary_operators:
+        if expect_operator:
+          raise ValueError("Error: invalid sequence of operations")
+        operator_stack.append(element)
+        expect_operator = False
+      elif not operator_stack or operator_stack[-1] == '(': # If operator stack is empty or last element is a '(',
+        if expect_operator == False and element in binary_operators:
+          raise ValueError("Error: first input token after '(' or in general cannot be a binary operator.")
+        operator_stack.append(element) # add new operator directly into operator stack
+        expect_operator = False
       else: # Otherwise while elements exist in operator stack, last element is not '(', and operator with lower or equal precedence is found,
-        if expect_operator == False and element in binary_operator:
-            raise ValueError("Error: invalid sequence of operations")
-        while operator_stack and precedence[operator_stack[-1]] >= precedence[element] and operator_stack[-1] != '(': #pop operators off stack into output_queue
-          output_queue.append(operator_stack.pop()) # then add the new operator
+        if expect_operator == False and element in binary_operators:
+          raise ValueError("Error: invalid sequence of operations in middle or end of input.")
+        while (operator_stack and operator_stack[-1] != '(' 
+          and (precedence[operator_stack[-1]] > precedence[element] 
+            or (precedence[operator_stack[-1]] == precedence[element] 
+              and element != "^"))):
+          output_queue.append(operator_stack.pop())
         operator_stack.append(element)
         expect_operator = False
   while operator_stack: # Once end of input is reached, pop all operators off operator stack into output queue
     output_queue.append(operator_stack.pop())
-  if expect_operator == False:
+  if not expect_operator:
      raise ValueError("Error: expression must end with a number.")
+  if '(' in output_queue:
+     raise ValueError("Error: missing ')' in input.")
   return output_queue
 
 #Author: Piotr Stobierski
@@ -102,14 +116,10 @@ def eval_RPN(output_queue):
           else:
             result = math.tan(calc_radians(b))
         case "!":
-          decimal_part, integer_part = math.modf(b) 
-          if decimal_part != 0.0:
-            raise ValueError("Domain Error")
-          b = int(b)
           result = print_factorial_result(b)
         case _:
             is_unary = False
-      if is_unary == False:
+      if not is_unary:
         a = float(eval_stack.pop())
         match operator:
           case "+":
@@ -382,12 +392,12 @@ def run_command(user_request):
 def parse_expression(user_request):
   '''Parses user input string and returns a list.'''
   #Regex expression obtained with use of AI
-  parsed_request = re.findall(r"\(-\)ln|sin|cos|tan|\d+(?:\.\d*)?|\.\d+|[()/*\-+!^]", user_request, re.IGNORECASE)
+  parsed_request = re.findall(r"\(-\)|Pi|e|(?i:ln|sin|cos|tan)|\d+(?:\.\d*)?|\.\d+|[()/*\-+!^]", user_request)
   parsed_string = ""
   for token in parsed_request:
      parsed_string += token
   if "".join(user_request.split()) == parsed_string:
-     return parsed_request
+    return parsed_request
   else:
      raise ValueError("Unrecognized characters present in input.")
 
