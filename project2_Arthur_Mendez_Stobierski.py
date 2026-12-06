@@ -299,11 +299,13 @@ def print_factorial_result(n):
 def power(a,b):
     """ Raise a number to a power, checking for undefined zero-base cases."""
     if a == 0 and b <= 0:
-        return "Error: Undefined result for 0 raised to a non-positive power"
+        raise ValueError("Error: Undefined result for 0 raised to a non-positive power")
     try:
         result = a ** b
     except OverflowError:
         raise ValueError("Error: Result too large")
+    if isinstance(result, complex):
+        raise ValueError("Error: Result is not a real number")
     return result
 
 # Author: Joel Mendez
