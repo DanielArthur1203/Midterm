@@ -116,11 +116,19 @@ def eval_RPN(output_queue):
           else:
             result = math.tan(calc_radians(b))
         case "!":
+          decimal_part, integer_part = math.modf(b) 
+          if decimal_part != 0.0:
+            raise ValueError("Domain Error")
+          b = int(b)
           result = print_factorial_result(b)
         case _:
             is_unary = False
       if not is_unary:
-        a = float(eval_stack.pop())
+        try:
+          a = float(eval_stack.pop())
+        except IndexError:
+          print("Syntax Error")
+          return
         match operator:
           case "+":
             result = a + b
